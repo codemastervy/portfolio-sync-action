@@ -23,7 +23,7 @@ schedule (daily, or run manually)
   list all public repos for the account (GitHub REST API, no auth needed)
         │
         ▼
-  drop forks, drop the repo running this workflow, drop repos already
+  drop forks and archived repos, drop the repo running this workflow, drop repos already
   listed in the target file
         │
         │ anything left over?
@@ -44,12 +44,11 @@ no noise in the history.
 
 | Script | Destination | Format |
 |---|---|---|
-| `scripts/sync_projects.py` | A portfolio site's `projects.html` | Inserts a `.project-card` HTML block before the closing tags of `.project-grid`, and bumps the "Everything N" filter count |
+| `scripts/sync_projects.py` | A portfolio site's `projects.html` | Inserts a `.project-card` HTML block before the closing tags of `.project-grid`, updates every filter count, and keeps the cards it made earlier in step with their repos. Cards you wrote by hand are never changed |
 | `scripts/sync_readme.py` | A GitHub profile README's `README.md` | Inserts a Markdown table row into the Repositories table, after the last *linked* row (so a placeholder "coming soon" row stays at the bottom) |
 
 Both scripts are stdlib-only Python (`urllib`, `re`, `json`) — nothing to
-`pip install`, nothing to configure beyond the two constants at the top of
-each file.
+`pip install`, and nothing you have to configure.
 
 ---
 
@@ -73,11 +72,19 @@ live copy sitting in `.github/workflows/` here would just fail on every schedule
 run and email you about it. They only start actually running once you copy them
 into a repo that has the file they're meant to update.
 
-### 2. Edit the two constants at the top of the script
+### 2. Settings (optional)
 
-```python
-USERNAME = "your-github-username"
-SKIP_REPOS = {"your-username", "your-username.github.io"}  # repos to never add a card/row for
+Nothing needs editing: the scripts use the owner of the repo they run in.
+
+| Environment variable | What it does |
+|---|---|
+| `SKIP_REPOS` | Comma-separated repos that never get a card or row. Your profile and `.github.io` repos are always skipped |
+| `SYNC_USERNAME` | Use a different account |
+
+Try it first without changing anything:
+
+```bash
+SYNC_USERNAME=your-name python3 scripts/sync_projects.py --dry-run
 ```
 
 ### 3. Adjust the anchor if your file structure differs
@@ -85,7 +92,9 @@ SKIP_REPOS = {"your-username", "your-username.github.io"}  # repos to never add 
 - `sync_projects.py` looks for a specific closing-tag sequence (`GRID_CLOSE`)
   to know where to insert new cards. If your `projects.html` doesn't share
   the same `.project-grid` / `.card` / `.panel` nesting, update that
-  constant to match.
+  constant to match. [examples/projects.html](examples/projects.html) is the smallest page that works.
+- A card gets a picture when `assets/thumbs/<repo>.png` (or `.jpg`, `.webp`) exists, an "Open the app" link
+  when the repo's website is set on GitHub, and a filter category from its topics and language.
 - `sync_readme.py` looks for the last Markdown table row starting with
   `| **[` that contains a `github.com/<username>/` link. If your README's
   table looks different, adjust the matching logic in `main()`.
@@ -119,6 +128,17 @@ them to a bot keeps a GitHub contribution graph honest — it reflects what
 was actually written by hand versus what a scheduled job did on your behalf.
 If you'd rather these commits count as yours, change the `git config
 user.name` / `user.email` lines in the workflow file's last step.
+
+## Descriptions are treated as text
+
+Repo names, descriptions, topics and links are escaped before they go into the page, so a `<` or a `|` in
+a description can't break it or add a script.
+
+## Tests
+
+```bash
+python3 -m unittest discover tests
+```
 
 ## License
 
